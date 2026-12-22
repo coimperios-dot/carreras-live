@@ -1,0 +1,1854 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chat Race Arena — Carrera 7 Vueltas</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --blue-glow:#38bdf8; --red-glow:#fb7185; --green-glow:#34d399; --gold-glow:#fbbf24; --purple-glow:#a855f7;
+      --cta-text-color: #fde68a;
+      --cta-bg-color: #020617;
+      --cta-bg-blink: #78350f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family:'Inter',sans-serif;
+      background:#07090f;
+      color:#f8fafc;
+      margin:0;
+      padding:0;
+      overflow-x:hidden;
+      user-select:none;
+    }
+    .font-arcade { font-family:'Orbitron',sans-serif; }
+
+    @keyframes popBanner {
+      0%{transform:translateY(10px) scale(.94);opacity:0}
+      15%{transform:translateY(0) scale(1.01);opacity:1}
+      85%{transform:translateY(0) scale(1);opacity:1}
+      100%{transform:translateY(-8px) scale(.97);opacity:0}
+    }
+    .animate-callout { animation:popBanner 2s cubic-bezier(.22,1,.36,1) forwards; }
+
+    @keyframes ctaZoomBlinkBg {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 1;
+        background-color: var(--cta-bg-color);
+        border-color: var(--cta-text-color);
+        box-shadow: 0 0 14px rgba(251, 191, 36, 0.25);
+        text-shadow: 0 0 10px rgba(0, 0, 0, 0.65);
+      }
+      50% {
+        transform: scale(1.06);
+        opacity: 0.78;
+        background-color: var(--cta-bg-blink);
+        border-color: #ffffff;
+        box-shadow: 0 0 26px rgba(251, 191, 36, 0.65);
+        text-shadow: 0 0 18px rgba(255, 255, 255, 0.85);
+      }
+    }
+    .animate-cta-blink {
+      animation: ctaZoomBlinkBg 1.2s ease-in-out infinite;
+      color: var(--cta-text-color);
+    }
+
+    @keyframes sdPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 16px rgba(244, 63, 94, 0.5); }
+      50% { transform: scale(1.05); box-shadow: 0 0 28px rgba(251, 191, 36, 0.9); }
+    }
+    .animate-sd { animation: sdPulse 0.7s ease-in-out infinite; }
+
+    .text-outline-dark { text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.85); }
+
+    .chat-scroll::-webkit-scrollbar,
+    .panel-scroll::-webkit-scrollbar { width:5px; height:5px; }
+    .chat-scroll::-webkit-scrollbar-thumb,
+    .panel-scroll::-webkit-scrollbar-thumb { background:rgba(255,255,255,.18); border-radius:999px; }
+
+    .super-btn { background:linear-gradient(135deg,#7e22ce 0%,#d97706 55%,#e11d48 100%); }
+
+    input[type=range] { -webkit-appearance:none; appearance:none; outline:none; }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance:none; appearance:none; width:14px; height:14px; border-radius:50%;
+      background:#22d3ee; cursor:pointer; border:2px solid #fff; box-shadow:0 0 6px rgba(34,211,238,.5);
+    }
+
+    #canvas-container { cursor: grab; }
+    #canvas-container:active { cursor: grabbing; }
+
+    /* Divisor arrastrable */
+    #vertical-resizer {
+      display: none; width: 10px; margin: 0 -2px; cursor: col-resize;
+      align-items: center; justify-content: center; flex-shrink: 0; z-index: 30;
+    }
+    #vertical-resizer .resizer-grip {
+      width: 4px; height: 64px; border-radius: 999px; background: rgba(148, 163, 184, 0.35);
+    }
+    #vertical-resizer:hover .resizer-grip { background: #22d3ee; }
+
+    #app-column { display:flex; width:100%; gap:12px; margin:0 auto; }
+
+    body.mode-vertical { height: 100vh; overflow: hidden; padding: 8px 12px; }
+    body.mode-vertical #app-column { flex-direction: row; align-items: stretch; height: 100%; gap: 10px; }
+    body.mode-vertical #arena-wrapper {
+      height: 100%; width: var(--vertical-arena-w, 540px); max-width: calc(100vw - 360px); flex-shrink: 0;
+      background: #07090f; box-shadow: 0 0 28px rgba(56,189,248,.1), 0 0 28px rgba(251,113,133,.1);
+    }
+    body.mode-vertical #vertical-resizer { display: flex; }
+    body.mode-vertical .arena-content { display: flex; flex-direction: column; height: 100%; width: 100%; }
+    body.mode-vertical .arena-main { flex: 1 1 auto; min-height: 0; width: 100%; position: relative; }
+    body.mode-vertical #control-panel { flex: 1 1 auto; min-width: 300px; height: 100%; overflow-y: auto; }
+    body.mode-vertical #control-panel.panel-hidden-vertical { display: none; }
+    body.mode-vertical #control-panel .grid-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
+
+    body.mode-horizontal { min-height: 100vh; padding: 10px 16px; }
+    body.mode-horizontal #app-column { flex-direction: column; align-items: center; max-width: 1180px; }
+    body.mode-horizontal #vertical-resizer { display: none !important; }
+    body.mode-horizontal #arena-wrapper { width: 100%; max-width: 1180px; height: 84vh; }
+    body.mode-horizontal .arena-content { display: flex; flex-direction: column; height: 100%; width: 100%; }
+    body.mode-horizontal .arena-main { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; }
+    body.mode-horizontal #control-panel { width: 100%; max-width: 1180px; }
+    body.mode-horizontal #control-panel .grid-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+
+    #canvas-container { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #control-panel { background: rgba(15,23,42,.96); border: 1px solid #1e293b; border-radius: 1.25rem; padding: 0.9rem 1.1rem; }
+    #floating-reopen-btn { position: fixed; top: 12px; right: 12px; z-index: 60; }
+  </style>
+</head>
+<body class="mode-vertical">
+
+  <button id="floating-reopen-btn" onclick="toggleControlPanel()" class="hidden px-3 py-1.5 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/50 text-xs font-black text-cyan-300 shadow-xl">
+    ⚙️ Abrir Panel
+  </button>
+
+  <div id="app-column">
+
+    <!-- ==================== SECCIÓN IZQUIERDA (CAPTURA OBS) ==================== -->
+    <main id="arena-wrapper" class="relative rounded-2xl border-2 border-slate-800/90 overflow-hidden">
+      <div class="arena-content">
+
+        <div class="arena-main relative overflow-hidden">
+          <!-- CAPA 0: FONDO -->
+          <canvas id="bg-canvas" class="absolute inset-0 w-full h-full block z-0 pointer-events-none"></canvas>
+
+          <!-- CAPA 2: PISTA + CARROS + EFECTOS -->
+          <div id="canvas-container" class="flex items-center justify-center overflow-hidden z-20">
+            <canvas id="race-canvas" class="w-full h-full block"></canvas>
+
+            <!-- Overlay de Fin de Carrera -->
+            <div id="ko-overlay" class="hidden absolute inset-x-8 top-40 z-40 bg-slate-950/92 border-2 border-amber-400 rounded-3xl p-4 text-center shadow-2xl backdrop-blur-md">
+              <p id="ko-subtitle" class="font-arcade text-[10px] tracking-widest text-amber-300 uppercase">🏁 ¡BANDERA A CUADROS!</p>
+              <h2 id="ko-winner-title" class="font-arcade text-xl sm:text-2xl font-black text-white mt-0.5">¡GANA CRIS!</h2>
+              <p id="ko-finisher-user" class="text-[11px] text-cyan-300 font-bold mt-1">💬 Último turbo por @usuario</p>
+              <p id="ko-mvp" class="text-[11px] text-fuchsia-300 font-bold mt-0.5 hidden">👑 MVP DONADOR: @usuario ($10)</p>
+            </div>
+          </div>
+
+          <!-- CAPA 3: HUD SUPERIOR -->
+          <div class="absolute top-3 inset-x-2.5 z-30 pointer-events-none flex flex-col items-center gap-1.5">
+            <!-- Título parpadeante (por defecto OFF / oculto) -->
+            <div id="top-cta-box" class="hidden animate-cta-blink px-3 py-1 rounded-2xl border-2 flex items-center justify-center">
+              <p id="top-cta-display" class="font-arcade text-xs sm:text-sm font-black tracking-wider uppercase text-center leading-tight">
+                Comenta CRIS o MESSI para avanzar
+              </p>
+            </div>
+
+            <!-- VUELTAS PARA FINALIZAR + CUENTA REGRESIVA -->
+            <div class="w-full flex flex-col items-center justify-center gap-1 px-2 mt-0.5">
+              <span class="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-200 text-outline-dark leading-none">
+                🏁 VUELTAS PARA FINALIZAR: <strong id="center-laps-left" class="font-arcade text-white text-sm sm:text-base">7</strong>
+              </span>
+
+              <!-- Cuenta Regresiva (por defecto OFF / oculto) -->
+              <div id="hud-countdown-box" class="hidden inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-slate-950/88 border border-amber-400/70 shadow-lg">
+                <span class="text-[10px] font-black text-amber-300 uppercase">⏱️ TIEMPO:</span>
+                <span id="hud-countdown-display" class="font-arcade text-sm sm:text-base font-black text-white">03:00</span>
+              </div>
+
+              <!-- Banner de Muerte Súbita (primeros 5 comentarios en caso de empate) -->
+              <div id="hud-sudden-death-box" class="hidden animate-sd inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-700/95 border-2 border-amber-300 shadow-xl">
+                <span class="font-arcade text-[10px] sm:text-xs font-black text-white uppercase tracking-wider">
+                  ⚡ MUERTE SÚBITA: <span id="hud-sd-remaining" class="text-amber-200">5</span> COM.
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- CALLOUTS (Adelantamientos, Vueltas, Turbo) -->
+          <div id="callout-container" class="absolute top-28 left-3 right-3 z-30 h-8 flex items-center justify-center px-2 pointer-events-none"></div>
+        </div>
+
+        <!-- ==================== FOOTER DE COMENTARIOS Y DONACIONES ==================== -->
+        <footer id="arena-footer" class="relative z-30 bg-slate-950/95 border-t border-slate-800/90 px-2.5 py-2 shrink-0 flex flex-col gap-1.5">
+          <!-- Modo 2 jugadores: Panel Azul y Panel Rojo separados -->
+          <div id="footer-dual-panels" class="grid grid-cols-2 gap-2">
+            <!-- Panel Azul -->
+            <div class="bg-sky-950/45 border border-sky-500/40 rounded-xl p-1.5 flex flex-col gap-1 min-h-[78px] max-h-[118px]">
+              <div class="flex items-center justify-between border-b border-sky-500/25 pb-0.5">
+                <span id="footer-blue-title" class="text-[10px] font-black text-cyan-300 uppercase truncate">🔵 CRIS</span>
+                <span class="text-[9px] font-bold text-sky-400/80">COMENT. / DON.</span>
+              </div>
+              <div id="footer-feed-blue" class="chat-scroll overflow-y-auto flex flex-col gap-1 text-[10px] leading-tight pr-0.5">
+                <p class="text-slate-500 italic text-[9.5px]">Esperando mensajes...</p>
+              </div>
+            </div>
+
+            <!-- Panel Rojo -->
+            <div class="bg-rose-950/45 border border-rose-500/40 rounded-xl p-1.5 flex flex-col gap-1 min-h-[78px] max-h-[118px]">
+              <div class="flex items-center justify-between border-b border-rose-500/25 pb-0.5">
+                <span id="footer-red-title" class="text-[10px] font-black text-rose-300 uppercase truncate">🔴 MESSI</span>
+                <span class="text-[9px] font-bold text-rose-400/80">COMENT. / DON.</span>
+              </div>
+              <div id="footer-feed-red" class="chat-scroll overflow-y-auto flex flex-col gap-1 text-[10px] leading-tight pr-0.5">
+                <p class="text-slate-500 italic text-[9.5px]">Esperando mensajes...</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Modo 3 jugadores: Un solo panel unificado -->
+          <div id="footer-unified-panel" class="hidden bg-slate-900/85 border border-slate-700/80 rounded-xl p-1.5 flex flex-col gap-1 min-h-[82px] max-h-[126px]">
+            <div class="flex items-center justify-between border-b border-slate-700/80 pb-0.5">
+              <span class="text-[10px] font-black text-amber-300 uppercase">💬 FEED EN VIVO (TODOS LOS CARRILES)</span>
+              <span id="footer-unified-count" class="text-[9px] font-bold text-slate-400">3 jugadores</span>
+            </div>
+            <div id="footer-feed-all" class="chat-scroll overflow-y-auto flex flex-col gap-1 text-[10px] leading-tight pr-0.5">
+              <p class="text-slate-500 italic text-[9.5px]">Esperando mensajes...</p>
+            </div>
+          </div>
+
+          <!-- Barra inferior de estado -->
+          <div class="flex items-center justify-between pt-0.5">
+            <div id="footer-donation-msg" class="hidden inline-flex items-center gap-1.5 text-[10px] font-bold text-amber-300 bg-slate-900/90 border border-amber-400/30 rounded-full px-2.5 py-0.5">
+              <span>⚡ Dona = <strong id="hud-don-mult" class="text-fuchsia-300">7</strong> avances</span>
+            </div>
+            <div id="footer-spacer" class="flex-1"></div>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black bg-rose-600/85 text-white tracking-wider uppercase">
+              <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span> EN VIVO
+            </span>
+          </div>
+        </footer>
+
+      </div>
+    </main>
+
+    <!-- DIVISOR ARRASTRABLE -->
+    <div id="vertical-resizer" title="Arrastra para ajustar ancho">
+      <div class="resizer-grip"></div>
+    </div>
+
+    <!-- ==================== PANEL DE CONTROL ==================== -->
+    <aside id="control-panel" class="panel-scroll">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5 mb-3 flex-wrap gap-2">
+        <div>
+          <h1 class="font-arcade text-sm sm:text-base font-black text-white">PANEL DE CARRERA</h1>
+          <p class="text-[11px] text-slate-400">Meta: <strong id="panel-laps-summary" class="text-cyan-300">7 vueltas</strong> • Dona = <strong id="panel-don-summary" class="text-fuchsia-300">7 avances</strong> • Espera: <strong id="panel-cooldown-summary" class="text-amber-300">0s</strong></p>
+        </div>
+
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="btn-save-config" onclick="saveConfig()" class="px-2.5 py-1.5 rounded-xl bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-400/60 text-xs font-black text-emerald-200">
+            💾 Guardar Config
+          </button>
+          <button id="btn-layout-mode" onclick="toggleLayoutMode()" class="px-2.5 py-1.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600/50 border border-indigo-400/60 text-xs font-black text-indigo-200">
+            📱 Vertical
+          </button>
+          <button id="btn-sound" onclick="toggleSound()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200">
+            🔊 Audio ON
+          </button>
+          <button onclick="resetScoreboard()" title="Vuelve todo a 0 (marcador, vueltas, donaciones, equipos, muerte súbita y reloj)" class="px-2.5 py-1.5 rounded-xl bg-rose-600/35 hover:bg-rose-600/55 border border-rose-400/70 text-rose-100 font-black text-xs">
+            🧹 Resetear Marcador (0)
+          </button>
+          <button onclick="resetRace()" class="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-xs">
+            🔄 Carrera (R)
+          </button>
+          <button onclick="toggleControlPanel()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-cyan-300">
+            👁️ Ocultar
+          </button>
+        </div>
+      </div>
+
+      <div class="grid-controls">
+        <!-- 1. Disparadores Manuales -->
+        <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">1. Pruebas Manuales</p>
+            <button id="btn-toggle-green" onclick="toggleThirdPlayer()" class="px-2 py-0.5 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-400/60 text-[10px] font-black text-emerald-300">
+              + Añadir 3er Jugador
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="triggerAdvance('blue', 1, false)" class="p-2 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-slate-950 font-black text-xs flex flex-col items-center">
+              <span>🔵 +1 AVANCE BLUE</span><span class="text-[9px] opacity-80">[Q]</span>
+            </button>
+            <button onclick="triggerAdvance('red', 1, false)" class="p-2 rounded-xl bg-gradient-to-br from-rose-500 to-red-600 text-white font-black text-xs flex flex-col items-center">
+              <span>🔴 +1 AVANCE RED</span><span class="text-[9px] opacity-85">[O]</span>
+            </button>
+            <button onclick="triggerManualDonation('blue')" class="super-btn p-2 rounded-xl text-white font-black text-xs flex flex-col items-center border border-purple-400/70">
+              <span>🚀 TURBO BLUE</span><span class="text-[9px] opacity-90">[E]</span>
+            </button>
+            <button onclick="triggerManualDonation('red')" class="super-btn p-2 rounded-xl text-white font-black text-xs flex flex-col items-center border border-rose-400/70">
+              <span>🚀 TURBO RED</span><span class="text-[9px] opacity-90">[U]</span>
+            </button>
+          </div>
+          <!-- Botones del 3er jugador (Verde) -->
+          <div id="manual-green-buttons" class="hidden grid grid-cols-2 gap-2 pt-1 border-t border-slate-800/80">
+            <button onclick="triggerAdvance('green', 1, false)" class="p-2 rounded-xl bg-gradient-to-br from-emerald-400 to-green-600 text-slate-950 font-black text-xs flex flex-col items-center">
+              <span>🟢 +1 AVANCE GREEN</span><span class="text-[9px] opacity-80">[A]</span>
+            </button>
+            <button onclick="triggerManualDonation('green')" class="super-btn p-2 rounded-xl text-white font-black text-xs flex flex-col items-center border border-emerald-400/70">
+              <span>🚀 TURBO GREEN</span><span class="text-[9px] opacity-90">[D]</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. Configuración de Carrera -->
+        <div class="bg-slate-950/70 border border-amber-500/30 rounded-2xl p-3 space-y-2">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-amber-400">2. Reglas de Carrera</p>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-amber-300 font-bold mb-1">Vueltas</label>
+              <input id="input-total-laps" type="number" min="1" max="99" value="7" oninput="updateRaceSettings()" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-amber-300" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-cyan-300 font-bold mb-1">Avances/vuelta</label>
+              <input id="input-steps-per-lap" type="number" min="5" max="200" value="20" oninput="updateRaceSettings()" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-fuchsia-300 font-bold mb-1">Dona = X com.</label>
+              <input id="input-donation-steps" type="number" min="1" max="100" value="7" oninput="updateRaceSettings()" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-fuchsia-500/50 text-xs font-bold text-fuchsia-300" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-emerald-300 font-bold mb-1" title="Tiempo que debe esperar una misma persona para que su próximo mensaje vuelva a contar (0 = apagado)">Espera / persona (s)</label>
+              <input id="input-cooldown-sec" type="number" min="0" max="600" value="0" oninput="updateRaceSettings()" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-emerald-500/50 text-xs font-bold text-emerald-300" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-800/80">
+            <div>
+              <label class="block text-[10px] text-cyan-400 font-bold mb-1">Nombre Azul</label>
+              <input id="input-blue-name" type="text" value="CRIS" oninput="updateMatchSettings()" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-rose-400 font-bold mb-1">Nombre Rojo</label>
+              <input id="input-red-name" type="text" value="MESSI" oninput="updateMatchSettings()" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-white" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="input-blue-aliases" type="text" placeholder="Alias azul: cr7, ronaldo" oninput="updateMatchSettings()" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[10px] text-white" />
+            <input id="input-red-aliases" type="text" placeholder="Alias rojo: leo, lionel" oninput="updateMatchSettings()" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[10px] text-white" />
+          </div>
+
+          <!-- Configuración del 3er jugador (Verde) -->
+          <div id="settings-green-box" class="hidden grid grid-cols-2 gap-2 pt-1.5 border-t border-emerald-500/30">
+            <div>
+              <label class="block text-[10px] text-emerald-400 font-bold mb-1">Nombre Verde (3°)</label>
+              <input id="input-green-name" type="text" value="NEYMAR" oninput="updateMatchSettings()" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-emerald-500/40 text-xs font-bold text-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-emerald-400 font-bold mb-1">Alias Verde</label>
+              <input id="input-green-aliases" type="text" placeholder="Alias verde: ney, njr" oninput="updateMatchSettings()" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-emerald-500/40 text-[10px] text-white" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Cuenta Regresiva y Muerte Súbita -->
+        <div class="bg-slate-950/70 border border-rose-500/30 rounded-2xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-rose-400">3. Cuenta Regresiva</p>
+            <button id="btn-toggle-countdown" onclick="toggleCountdownEnabled()" class="px-2.5 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-black text-slate-300">
+              OFF
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-slate-300 font-bold mb-1">Duración (seg)</label>
+              <input id="input-countdown-sec" type="number" min="10" max="3600" value="180" oninput="updateCountdownDuration()" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-amber-300" />
+            </div>
+            <div class="flex flex-col justify-end">
+              <button id="btn-countdown-start" onclick="toggleCountdownRun()" class="w-full px-2 py-1 rounded-lg bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-400/60 text-xs font-black text-emerald-200">
+                ▶ Iniciar Reloj
+              </button>
+            </div>
+          </div>
+          <p class="text-[9.5px] text-slate-400 leading-snug">
+            Si el reloj llega a <strong>00:00</strong> en empate, se activa <strong>Muerte Súbita</strong>: deciden los primeros <strong>5 comentarios</strong>.
+          </p>
+        </div>
+
+        <!-- 4. Título Parpadeante -->
+        <div class="bg-slate-950/70 border border-amber-400/30 rounded-2xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-amber-300">4. Título Parpadeante</p>
+            <button id="btn-toggle-cta" onclick="toggleCtaTitle()" class="px-2.5 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-black text-slate-300">
+              OFF
+            </button>
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-300 font-bold mb-1">Frase (usa {B}, {R}, {G} opcional)</label>
+            <input id="input-cta-text" type="text" placeholder="Comenta {B} o {R} para avanzar" oninput="updateCtaSettings()" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-white" />
+          </div>
+          <div class="grid grid-cols-3 gap-2 pt-0.5">
+            <div class="flex flex-col gap-0.5">
+              <label for="input-cta-text-color" class="text-[9.5px] text-slate-300 font-bold">Letras</label>
+              <input id="input-cta-text-color" type="color" value="#fde68a" oninput="updateCtaSettings()" class="w-full h-6 rounded border border-slate-700 bg-transparent cursor-pointer" />
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <label for="input-cta-bg-color" class="text-[9.5px] text-slate-300 font-bold">Fondo 1</label>
+              <input id="input-cta-bg-color" type="color" value="#020617" oninput="updateCtaSettings()" class="w-full h-6 rounded border border-slate-700 bg-transparent cursor-pointer" />
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <label for="input-cta-bg-blink" class="text-[9.5px] text-slate-300 font-bold">Fondo 2</label>
+              <input id="input-cta-bg-blink" type="color" value="#78350f" oninput="updateCtaSettings()" class="w-full h-6 rounded border border-slate-700 bg-transparent cursor-pointer" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Apariencia: Tamaño de Carros/Muñecos, Fondo y Footer -->
+        <div class="bg-slate-950/70 border border-cyan-500/30 rounded-2xl p-3 space-y-2.5">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">5. Apariencia Visual</p>
+
+          <div>
+            <div class="flex items-center justify-between text-[10px] font-bold mb-1">
+              <span class="text-cyan-300">Tamaño Carros y Muñecos</span>
+              <span id="car-scale-label" class="text-white font-mono">100%</span>
+            </div>
+            <input id="car-scale-slider" type="range" min="50" max="220" value="100" oninput="setCarScale(this.value)" class="w-full h-1.5 bg-slate-800 rounded-lg" />
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
+            <label for="input-bg-color" class="text-[10px] font-bold text-slate-300">Color de fondo</label>
+            <div class="flex items-center gap-2">
+              <input id="input-bg-color" type="color" value="#0f172a" oninput="setBgColor(this.value)" class="w-8 h-6 rounded border border-slate-700 bg-transparent cursor-pointer" />
+              <span id="bg-color-hex" class="text-[10px] font-mono text-slate-400">#0f172a</span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
+            <span class="text-[10px] font-bold text-amber-300">Mensaje "Dona para avanzar"</span>
+            <button id="btn-toggle-don-msg" onclick="toggleFooterDonMsg()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-black text-slate-300">
+              OFF
+            </button>
+          </div>
+
+          <p id="save-config-feedback" class="text-[9.5px] text-emerald-400 font-bold hidden">✅ Configuración guardada en este navegador.</p>
+        </div>
+
+        <!-- 6. Simulador & Social Stream Ninja -->
+        <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">6. Simulador de Chat</p>
+            <button id="btn-sim-chat" onclick="toggleChatSimulation()" class="px-3 py-1 rounded-xl bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-black text-xs">▶ Simular</button>
+          </div>
+          <form onsubmit="handleManualChatSubmit(event)" class="flex gap-1.5">
+            <input id="sim-username" type="text" value="@fan_cr7" class="w-20 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-amber-300 font-bold" />
+            <input id="sim-message" type="text" placeholder="CRIS, MESSI..." class="flex-1 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-white" />
+            <button type="submit" class="px-2 py-1 rounded-lg bg-cyan-500 text-slate-950 font-black text-[11px]">Enviar</button>
+          </form>
+          <div class="pt-2 border-t border-slate-800 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-purple-400">Social Stream Ninja</p>
+              <span id="ssn-status" class="text-[10px] font-bold text-slate-400">⚪ Desconectado</span>
+            </div>
+            <div class="flex gap-2">
+              <input id="ssn-session-id" type="text" placeholder="Session ID" class="flex-1 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-white" />
+              <button onclick="connectSSN()" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-black text-[11px]">Conectar</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 7. Avatares y Sonidos -->
+        <div class="bg-slate-950/70 border border-fuchsia-500/30 rounded-2xl p-3 space-y-2">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-fuchsia-400">7. Avatares, Música y Voces</p>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-cyan-300 font-bold mb-1">Avatar Azul</label>
+              <select id="select-avatar-blue" onchange="onAvatarSelect('blue', this.value)" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-white">
+                <option value="">— Stickman —</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] text-rose-300 font-bold mb-1">Avatar Rojo</label>
+              <select id="select-avatar-red" onchange="onAvatarSelect('red', this.value)" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-white">
+                <option value="">— Stickman —</option>
+              </select>
+            </div>
+          </div>
+          <div id="avatar-green-select-box" class="hidden">
+            <label class="block text-[10px] text-emerald-300 font-bold mb-1">Avatar Verde (3°)</label>
+            <select id="select-avatar-green" onchange="onAvatarSelect('green', this.value)" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-emerald-500/40 text-[11px] font-bold text-white">
+              <option value="">— Stickman —</option>
+            </select>
+          </div>
+
+          <div class="pt-1 border-t border-slate-800/80 space-y-2">
+            <div>
+              <div class="flex items-center justify-between text-[10px] font-bold mb-1">
+                <span class="text-amber-300">🎵 Vol. Pista (bucle: <code>sonidos/default.mp3</code>)</span>
+                <span id="music-vol-label" class="text-white font-mono">45%</span>
+              </div>
+              <input id="music-vol-slider" type="range" min="0" max="100" value="45" oninput="setMusicVolume(this.value)" class="w-full h-1.5 bg-slate-800 rounded-lg" />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between text-[10px] font-bold mb-1">
+                <span class="text-cyan-300">🗣️ Vol. Voces / SFX</span>
+                <span id="sfx-vol-label" class="text-white font-mono">80%</span>
+              </div>
+              <input id="sfx-vol-slider" type="range" min="0" max="100" value="80" oninput="setSfxVolume(this.value)" class="w-full h-1.5 bg-slate-800 rounded-lg" />
+            </div>
+          </div>
+
+          <p class="text-[9.5px] text-slate-400 leading-snug">
+            Poses: <code>tie</code>, <code>overtake</code>, <code>turbo</code>, <code>win</code>, <code>lose</code> en <code>assets/avatares/a-{nombre}-{pose}.png</code>.
+          </p>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+  <script>
+    /* ======================= CONFIGURACIÓN DE POSES Y SONIDOS ======================= */
+    const STORAGE_KEY = 'chat_race_arena_config_v3';
+    const POSES = ['tie', 'overtake', 'turbo', 'win', 'lose'];
+    const FAKE_USERS = ['@sebas_fut10','@valeria.ok','@elcrack_99','@cami_yt','@diegox_tv','@sofi.tiktok','@mateo_gol','@andres.col7','@laura_live','@nico.gamer'];
+    const randomUser = () => FAKE_USERS[Math.floor(Math.random() * FAKE_USERS.length)];
+
+    const state = {
+      totalLaps: 7,
+      stepsPerLap: 20,
+      donationSteps: 7,
+      cooldownSeconds: 0,
+      thirdPlayerEnabled: false,
+      tieThreshold: 1.5,
+      carScale: 1.0,
+      bgColor: '#0f172a',
+      showDonationFooter: false,
+      // Título parpadeante (por defecto OFF)
+      ctaEnabled: false,
+      ctaCustomText: '',
+      ctaTextColor: '#fde68a',
+      ctaBgColor: '#020617',
+      ctaBgBlink: '#78350f',
+      // Cuenta regresiva + Muerte Súbita (por defecto OFF)
+      countdownEnabled: false,
+      countdownDuration: 180,
+      countdownRemaining: 180,
+      countdownRunning: false,
+      countdownInterval: null,
+      suddenDeathActive: false,
+      suddenDeathRemaining: 5,
+      suddenDeathScores: { blue: 0, red: 0, green: 0 },
+      suddenDeathContenders: [],
+      // Jugadores
+      blue: {
+        name: 'CRIS', aliases: '', steps: 0, displaySteps: 0, lap: 1,
+        pose: 'tie', poseTimer: 0, avatarName: '',
+        sprites: { tie: null, overtake: null, turbo: null, win: null, lose: null }
+      },
+      red: {
+        name: 'MESSI', aliases: '', steps: 0, displaySteps: 0, lap: 1,
+        pose: 'tie', poseTimer: 0, avatarName: '',
+        sprites: { tie: null, overtake: null, turbo: null, win: null, lose: null }
+      },
+      green: {
+        name: 'NEYMAR', aliases: '', steps: 0, displaySteps: 0, lap: 1,
+        pose: 'tie', poseTimer: 0, avatarName: '',
+        sprites: { tie: null, overtake: null, turbo: null, win: null, lose: null }
+      },
+      leader: null,
+      isFinished: false,
+      winner: null,
+      lastHitter: '@fan_cr7',
+      donations: {},
+      userTeams: new Map(),
+      userLastCommentAt: new Map(),
+      soundEnabled: true,
+      musicVolume: 45,
+      sfxVolume: 80,
+      simulatingChat: false,
+      simInterval: null,
+      screenShake: 0,
+      particles: [],
+      layoutMode: 'vertical',
+      panelOpen: true,
+      avatarsManifest: { blue: [], red: [], green: [] }
+    };
+
+    const bgCanvas = document.getElementById('bg-canvas');
+    const bgCtx = bgCanvas.getContext('2d');
+    const canvas = document.getElementById('race-canvas');
+    const ctx = canvas.getContext('2d');
+    const canvasContainer = document.getElementById('canvas-container');
+
+    function activeSides() {
+      return state.thirdPlayerEnabled ? ['blue', 'red', 'green'] : ['blue', 'red'];
+    }
+
+    function getLaneOffset(side) {
+      if (!state.thirdPlayerEnabled) {
+        return side === 'blue' ? -13 : 13;
+      }
+      if (side === 'blue') return -18;
+      if (side === 'red') return 0;
+      return 18;
+    }
+
+    /* ======================= GUARDAR Y CARGAR CONFIGURACIÓN ======================= */
+    function saveConfig() {
+      const cfg = {
+        totalLaps: state.totalLaps,
+        stepsPerLap: state.stepsPerLap,
+        donationSteps: state.donationSteps,
+        cooldownSeconds: state.cooldownSeconds,
+        thirdPlayerEnabled: state.thirdPlayerEnabled,
+        carScale: state.carScale,
+        bgColor: state.bgColor,
+        showDonationFooter: state.showDonationFooter,
+        ctaEnabled: state.ctaEnabled,
+        ctaCustomText: state.ctaCustomText,
+        ctaTextColor: state.ctaTextColor,
+        ctaBgColor: state.ctaBgColor,
+        ctaBgBlink: state.ctaBgBlink,
+        countdownEnabled: state.countdownEnabled,
+        countdownDuration: state.countdownDuration,
+        blueName: state.blue.name,
+        blueAliases: state.blue.aliases,
+        redName: state.red.name,
+        redAliases: state.red.aliases,
+        greenName: state.green.name,
+        greenAliases: state.green.aliases,
+        blueAvatar: state.blue.avatarName,
+        redAvatar: state.red.avatarName,
+        greenAvatar: state.green.avatarName,
+        musicVolume: state.musicVolume,
+        sfxVolume: state.sfxVolume,
+        soundEnabled: state.soundEnabled,
+        layoutMode: state.layoutMode
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+        const fb = document.getElementById('save-config-feedback');
+        fb.classList.remove('hidden');
+        setTimeout(() => fb.classList.add('hidden'), 2500);
+        const btn = document.getElementById('btn-save-config');
+        const oldText = btn.textContent;
+        btn.textContent = '✅ ¡Guardado!';
+        setTimeout(() => { btn.textContent = oldText; }, 1600);
+      } catch (e) {
+        alert('No se pudo guardar en localStorage.');
+      }
+    }
+
+    function loadConfig() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          applyCtaUI();
+          applyCountdownUI();
+          return;
+        }
+        const cfg = JSON.parse(raw);
+        if (cfg.totalLaps != null) {
+          state.totalLaps = Math.max(1, parseInt(cfg.totalLaps, 10) || 7);
+          document.getElementById('input-total-laps').value = state.totalLaps;
+        }
+        if (cfg.stepsPerLap != null) {
+          state.stepsPerLap = Math.max(5, parseInt(cfg.stepsPerLap, 10) || 20);
+          document.getElementById('input-steps-per-lap').value = state.stepsPerLap;
+        }
+        if (cfg.donationSteps != null) {
+          state.donationSteps = Math.max(1, parseInt(cfg.donationSteps, 10) || 7);
+          document.getElementById('input-donation-steps').value = state.donationSteps;
+        }
+        if (cfg.cooldownSeconds != null) {
+          state.cooldownSeconds = Math.max(0, parseInt(cfg.cooldownSeconds, 10) || 0);
+          document.getElementById('input-cooldown-sec').value = state.cooldownSeconds;
+        }
+        if (typeof cfg.thirdPlayerEnabled === 'boolean') {
+          state.thirdPlayerEnabled = cfg.thirdPlayerEnabled;
+        }
+        if (cfg.carScale != null) {
+          state.carScale = Number(cfg.carScale) || 1.0;
+          const pct = Math.round(state.carScale * 100);
+          document.getElementById('car-scale-slider').value = pct;
+          document.getElementById('car-scale-label').textContent = pct + '%';
+        }
+        if (cfg.bgColor) {
+          state.bgColor = cfg.bgColor;
+          document.getElementById('input-bg-color').value = cfg.bgColor;
+          document.getElementById('bg-color-hex').textContent = cfg.bgColor;
+        }
+        if (typeof cfg.showDonationFooter === 'boolean') {
+          state.showDonationFooter = cfg.showDonationFooter;
+        }
+        if (typeof cfg.ctaEnabled === 'boolean') {
+          state.ctaEnabled = cfg.ctaEnabled;
+        }
+        if (cfg.ctaCustomText != null) {
+          state.ctaCustomText = cfg.ctaCustomText;
+          document.getElementById('input-cta-text').value = cfg.ctaCustomText;
+        }
+        if (cfg.ctaTextColor) {
+          state.ctaTextColor = cfg.ctaTextColor;
+          document.getElementById('input-cta-text-color').value = cfg.ctaTextColor;
+        }
+        if (cfg.ctaBgColor) {
+          state.ctaBgColor = cfg.ctaBgColor;
+          document.getElementById('input-cta-bg-color').value = cfg.ctaBgColor;
+        }
+        if (cfg.ctaBgBlink) {
+          state.ctaBgBlink = cfg.ctaBgBlink;
+          document.getElementById('input-cta-bg-blink').value = cfg.ctaBgBlink;
+        }
+        if (typeof cfg.countdownEnabled === 'boolean') {
+          state.countdownEnabled = cfg.countdownEnabled;
+        }
+        if (cfg.countdownDuration != null) {
+          state.countdownDuration = Math.max(10, parseInt(cfg.countdownDuration, 10) || 180);
+          state.countdownRemaining = state.countdownDuration;
+          document.getElementById('input-countdown-sec').value = state.countdownDuration;
+        }
+        if (cfg.blueName) {
+          state.blue.name = cfg.blueName;
+          document.getElementById('input-blue-name').value = cfg.blueName;
+        }
+        if (cfg.blueAliases != null) {
+          state.blue.aliases = cfg.blueAliases;
+          document.getElementById('input-blue-aliases').value = cfg.blueAliases;
+        }
+        if (cfg.redName) {
+          state.red.name = cfg.redName;
+          document.getElementById('input-red-name').value = cfg.redName;
+        }
+        if (cfg.redAliases != null) {
+          state.red.aliases = cfg.redAliases;
+          document.getElementById('input-red-aliases').value = cfg.redAliases;
+        }
+        if (cfg.greenName) {
+          state.green.name = cfg.greenName;
+          document.getElementById('input-green-name').value = cfg.greenName;
+        }
+        if (cfg.greenAliases != null) {
+          state.green.aliases = cfg.greenAliases;
+          document.getElementById('input-green-aliases').value = cfg.greenAliases;
+        }
+        if (cfg.musicVolume != null) {
+          state.musicVolume = parseInt(cfg.musicVolume, 10) || 0;
+          document.getElementById('music-vol-slider').value = state.musicVolume;
+          document.getElementById('music-vol-label').textContent = state.musicVolume + '%';
+        }
+        if (cfg.sfxVolume != null) {
+          state.sfxVolume = parseInt(cfg.sfxVolume, 10) || 0;
+          document.getElementById('sfx-vol-slider').value = state.sfxVolume;
+          document.getElementById('sfx-vol-label').textContent = state.sfxVolume + '%';
+        }
+        if (typeof cfg.soundEnabled === 'boolean') {
+          state.soundEnabled = cfg.soundEnabled;
+          document.getElementById('btn-sound').textContent = state.soundEnabled ? '🔊 Audio ON' : '🔇 Audio OFF';
+        }
+        if (cfg.layoutMode === 'horizontal' || cfg.layoutMode === 'vertical') {
+          state.layoutMode = cfg.layoutMode;
+          document.body.classList.toggle('mode-vertical', state.layoutMode === 'vertical');
+          document.body.classList.toggle('mode-horizontal', state.layoutMode !== 'vertical');
+          document.getElementById('btn-layout-mode').textContent = state.layoutMode === 'vertical' ? '📱 Vertical' : '🖥️ Horizontal';
+        }
+        if (cfg.blueAvatar) state.blue.avatarName = cfg.blueAvatar;
+        if (cfg.redAvatar) state.red.avatarName = cfg.redAvatar;
+        if (cfg.greenAvatar) state.green.avatarName = cfg.greenAvatar;
+      } catch (e) {}
+      applyThirdPlayerUI();
+      applyFooterDonMsgVisibility();
+      applyCtaUI();
+      applyCountdownUI();
+      updateMatchSettings();
+      updateHUD();
+    }
+
+    function toggleThirdPlayer() {
+      state.thirdPlayerEnabled = !state.thirdPlayerEnabled;
+      applyThirdPlayerUI();
+      updateMatchSettings();
+      updateHUD();
+    }
+
+    function applyThirdPlayerUI() {
+      const on = state.thirdPlayerEnabled;
+      document.getElementById('btn-toggle-green').textContent = on ? '− Quitar 3er Jugador' : '+ Añadir 3er Jugador';
+      document.getElementById('manual-green-buttons').classList.toggle('hidden', !on);
+      document.getElementById('settings-green-box').classList.toggle('hidden', !on);
+      document.getElementById('avatar-green-select-box').classList.toggle('hidden', !on);
+      document.getElementById('footer-dual-panels').classList.toggle('hidden', on);
+      document.getElementById('footer-unified-panel').classList.toggle('hidden', !on);
+    }
+
+    function setCarScale(val) {
+      const pct = Math.max(50, Math.min(220, parseInt(val, 10) || 100));
+      state.carScale = pct / 100;
+      document.getElementById('car-scale-label').textContent = pct + '%';
+    }
+
+    function setBgColor(hex) {
+      state.bgColor = hex;
+      document.getElementById('bg-color-hex').textContent = hex;
+      drawTrackCanvas();
+    }
+
+    function toggleFooterDonMsg() {
+      state.showDonationFooter = !state.showDonationFooter;
+      applyFooterDonMsgVisibility();
+    }
+
+    function applyFooterDonMsgVisibility() {
+      const el = document.getElementById('footer-donation-msg');
+      const btn = document.getElementById('btn-toggle-don-msg');
+      if (state.showDonationFooter) {
+        el.classList.remove('hidden');
+        btn.textContent = 'ON';
+        btn.className = 'px-2.5 py-1 rounded-lg bg-amber-500/30 hover:bg-amber-500/40 border border-amber-400 text-[10px] font-black text-amber-200';
+      } else {
+        el.classList.add('hidden');
+        btn.textContent = 'OFF';
+        btn.className = 'px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-black text-slate-300';
+      }
+    }
+
+    /* ======================= TÍTULO PARPADEANTE ======================= */
+    function toggleCtaTitle() {
+      state.ctaEnabled = !state.ctaEnabled;
+      applyCtaUI();
+    }
+
+    function updateCtaSettings() {
+      state.ctaCustomText = document.getElementById('input-cta-text').value;
+      state.ctaTextColor = document.getElementById('input-cta-text-color').value;
+      state.ctaBgColor = document.getElementById('input-cta-bg-color').value;
+      state.ctaBgBlink = document.getElementById('input-cta-bg-blink').value;
+      applyCtaUI();
+    }
+
+    function applyCtaUI() {
+      const box = document.getElementById('top-cta-box');
+      const disp = document.getElementById('top-cta-display');
+      const btn = document.getElementById('btn-toggle-cta');
+
+      document.documentElement.style.setProperty('--cta-text-color', state.ctaTextColor);
+      document.documentElement.style.setProperty('--cta-bg-color', state.ctaBgColor);
+      document.documentElement.style.setProperty('--cta-bg-blink', state.ctaBgBlink);
+
+      let text = state.ctaCustomText.trim();
+      if (!text) {
+        text = state.thirdPlayerEnabled
+          ? `Comenta ${state.blue.name}, ${state.red.name} o ${state.green.name} para avanzar`
+          : `Comenta ${state.blue.name} o ${state.red.name} para avanzar`;
+      } else {
+        text = text
+          .replace(/\{B\}/gi, state.blue.name)
+          .replace(/\{R\}/gi, state.red.name)
+          .replace(/\{G\}/gi, state.green.name);
+      }
+      disp.textContent = text;
+      disp.style.color = state.ctaTextColor;
+
+      if (state.ctaEnabled) {
+        box.classList.remove('hidden');
+        btn.textContent = 'ON';
+        btn.className = 'px-2.5 py-0.5 rounded-lg bg-amber-500/30 hover:bg-amber-500/40 border border-amber-400 text-[10px] font-black text-amber-200';
+      } else {
+        box.classList.add('hidden');
+        btn.textContent = 'OFF';
+        btn.className = 'px-2.5 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-black text-slate-300';
+      }
+    }
+
+    /* ======================= CUENTA REGRESIVA + MUERTE SÚBITA ======================= */
+    function formatMMSS(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function toggleCountdownEnabled() {
+      state.countdownEnabled = !state.countdownEnabled;
+      if (!state.countdownEnabled) {
+        stopCountdownInterval();
+        state.countdownRunning = false;
+        state.suddenDeathActive = false;
+        state.suddenDeathRemaining = 5;
+        state.suddenDeathScores = { blue: 0, red: 0, green: 0 };
+        state.suddenDeathContenders = [];
+      } else {
+        state.countdownRemaining = state.countdownDuration;
+      }
+      applyCountdownUI();
+    }
+
+    function updateCountdownDuration() {
+      const val = Math.max(10, parseInt(document.getElementById('input-countdown-sec').value, 10) || 180);
+      state.countdownDuration = val;
+      if (!state.countdownRunning && !state.suddenDeathActive) {
+        state.countdownRemaining = val;
+      }
+      applyCountdownUI();
+    }
+
+    function toggleCountdownRun() {
+      if (!state.countdownEnabled) {
+        state.countdownEnabled = true;
+      }
+      if (state.isFinished || state.suddenDeathActive) return;
+
+      if (state.countdownRunning) {
+        state.countdownRunning = false;
+        stopCountdownInterval();
+      } else {
+        if (state.countdownRemaining <= 0) state.countdownRemaining = state.countdownDuration;
+        state.countdownRunning = true;
+        stopCountdownInterval();
+        state.countdownInterval = setInterval(() => {
+          if (state.isFinished || !state.countdownEnabled) {
+            stopCountdownInterval();
+            state.countdownRunning = false;
+            applyCountdownUI();
+            return;
+          }
+          state.countdownRemaining -= 1;
+          if (state.countdownRemaining <= 0) {
+            state.countdownRemaining = 0;
+            stopCountdownInterval();
+            state.countdownRunning = false;
+            onCountdownZero();
+          }
+          applyCountdownUI();
+        }, 1000);
+      }
+      applyCountdownUI();
+    }
+
+    function stopCountdownInterval() {
+      if (state.countdownInterval) {
+        clearInterval(state.countdownInterval);
+        state.countdownInterval = null;
+      }
+    }
+
+    function onCountdownZero() {
+      if (state.isFinished) return;
+      const sides = activeSides();
+      const maxSteps = Math.max(...sides.map(s => state[s].steps));
+      const tied = sides.filter(s => state[s].steps === maxSteps);
+
+      if (tied.length === 1) {
+        finishRace(tied[0], '⏱️ Fin del tiempo', '⏱️ ¡FIN DEL TIEMPO!');
+      } else {
+        // Activar Muerte Súbita: primeros 5 comentarios deciden
+        state.suddenDeathActive = true;
+        state.suddenDeathRemaining = 5;
+        state.suddenDeathScores = { blue: 0, red: 0, green: 0 };
+        state.suddenDeathContenders = tied;
+        showCallout('⚡ ¡EMPATE! MUERTE SÚBITA: PRIMEROS 5 COMENTARIOS', 'bg-rose-700/95 border-amber-300 text-white');
+        applyCountdownUI();
+      }
+    }
+
+    function applyCountdownUI() {
+      const btn = document.getElementById('btn-toggle-countdown');
+      const box = document.getElementById('hud-countdown-box');
+      const disp = document.getElementById('hud-countdown-display');
+      const startBtn = document.getElementById('btn-countdown-start');
+      const sdBox = document.getElementById('hud-sudden-death-box');
+      const sdRem = document.getElementById('hud-sd-remaining');
+
+      disp.textContent = formatMMSS(state.countdownRemaining);
+      if (state.countdownRemaining <= 10 && state.countdownEnabled && !state.suddenDeathActive) {
+        disp.className = 'font-arcade text-sm sm:text-base font-black text-rose-400 animate-pulse';
+      } else {
+        disp.className = 'font-arcade text-sm sm:text-base font-black text-white';
+      }
+
+      if (state.countdownEnabled) {
+        btn.textContent = 'ON';
+        btn.className = 'px-2.5 py-0.5 rounded-lg bg-rose-500/30 hover:bg-rose-500/40 border border-rose-400 text-[10px] font-black text-rose-200';
+        box.classList.remove('hidden');
+      } else {
+        btn.textContent = 'OFF';
+        btn.className = 'px-2.5 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-black text-slate-300';
+        box.classList.add('hidden');
+      }
+
+      if (state.countdownRunning) {
+        startBtn.textContent = '⏸ Pausar Reloj';
+        startBtn.className = 'w-full px-2 py-1 rounded-lg bg-amber-500/30 hover:bg-amber-500/50 border border-amber-400 text-xs font-black text-amber-200';
+      } else {
+        startBtn.textContent = '▶ Iniciar Reloj';
+        startBtn.className = 'w-full px-2 py-1 rounded-lg bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-400/60 text-xs font-black text-emerald-200';
+      }
+
+      if (state.suddenDeathActive && !state.isFinished) {
+        sdBox.classList.remove('hidden');
+        sdRem.textContent = state.suddenDeathRemaining;
+      } else {
+        sdBox.classList.add('hidden');
+      }
+    }
+
+    /* ======================= GEOMETRÍA DE LA PISTA ======================= */
+    const TRACK_CTRL = [
+      [0.37, 0.21], [0.64, 0.21], [0.83, 0.23], [0.84, 0.36],
+      [0.73, 0.44], [0.54, 0.49], [0.44, 0.62], [0.56, 0.72],
+      [0.76, 0.71], [0.86, 0.80], [0.77, 0.89], [0.24, 0.89],
+      [0.14, 0.80], [0.21, 0.64], [0.27, 0.50], [0.16, 0.37],
+      [0.17, 0.24]
+    ];
+
+    let trackPoints = [];
+    let trackW = 0, trackH = 0;
+
+    function catmullRom(p0, p1, p2, p3, t) {
+      const t2 = t * t, t3 = t2 * t;
+      return 0.5 * (
+        (2 * p1) + (-p0 + p2) * t +
+        (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+        (-p0 + 3 * p1 - 3 * p2 + p3) * t3
+      );
+    }
+
+    function buildTrack(w, h) {
+      trackW = w; trackH = h;
+      const dense = [];
+      const n = TRACK_CTRL.length;
+      const samplesPerSeg = 22;
+      for (let i = 0; i < n; i++) {
+        const p0 = TRACK_CTRL[(i - 1 + n) % n];
+        const p1 = TRACK_CTRL[i];
+        const p2 = TRACK_CTRL[(i + 1) % n];
+        const p3 = TRACK_CTRL[(i + 2) % n];
+        for (let s = 0; s < samplesPerSeg; s++) {
+          const t = s / samplesPerSeg;
+          dense.push({
+            x: catmullRom(p0[0], p1[0], p2[0], p3[0], t) * w,
+            y: catmullRom(p0[1], p1[1], p2[1], p3[1], t) * h
+          });
+        }
+      }
+      const cum = [0];
+      for (let i = 1; i <= dense.length; i++) {
+        const a = dense[i - 1], b = dense[i % dense.length];
+        cum.push(cum[i - 1] + Math.hypot(b.x - a.x, b.y - a.y));
+      }
+      const totalLen = cum[cum.length - 1];
+      const count = 360;
+      trackPoints = [];
+      let j = 0;
+      for (let i = 0; i < count; i++) {
+        const target = (i / count) * totalLen;
+        while (j < dense.length - 1 && cum[j + 1] < target) j++;
+        const segLen = Math.max(0.0001, cum[j + 1] - cum[j]);
+        const frac = (target - cum[j]) / segLen;
+        const a = dense[j], b = dense[(j + 1) % dense.length];
+        trackPoints.push({ x: a.x + (b.x - a.x) * frac, y: a.y + (b.y - a.y) * frac });
+      }
+    }
+
+    function getTrackPosAndAngle(progressFrac, laneOffsetPx) {
+      const n = trackPoints.length;
+      if (!n) return { x: 0, y: 0, angle: 0 };
+      const p = ((progressFrac % 1) + 1) % 1;
+      const idxF = p * n;
+      const i0 = Math.floor(idxF) % n;
+      const i1 = (i0 + 1) % n;
+      const frac = idxF - Math.floor(idxF);
+      const x = trackPoints[i0].x + (trackPoints[i1].x - trackPoints[i0].x) * frac;
+      const y = trackPoints[i0].y + (trackPoints[i1].y - trackPoints[i0].y) * frac;
+      const dx = trackPoints[i1].x - trackPoints[i0].x;
+      const dy = trackPoints[i1].y - trackPoints[i0].y;
+      const angle = Math.atan2(dy, dx);
+      const nx = -Math.sin(angle), ny = Math.cos(angle);
+      return { x: x + nx * laneOffsetPx, y: y + ny * laneOffsetPx, angle };
+    }
+
+    /* ======================= AUDIO (PISTA EN BUCLE + VOCES/SFX APARTE) ======================= */
+    let audioCtx = null;
+    const sfxCache = {};
+    const SOUND_NAMES = ['overtake', 'win', 'lap', 'donation', 'message'];
+    let bgMusic = null;
+    let bgMusicReady = false;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function initBgMusic() {
+      bgMusic = new Audio('sonidos/default.mp3');
+      bgMusic.loop = true;
+      bgMusic.preload = 'auto';
+      bgMusic.volume = state.soundEnabled ? (state.musicVolume / 100) : 0;
+      bgMusic.addEventListener('canplaythrough', () => {
+        bgMusicReady = true;
+        if (state.soundEnabled && state.musicVolume > 0) {
+          bgMusic.play().catch(() => {});
+        }
+      }, { once: true });
+      bgMusic.addEventListener('error', () => {
+        bgMusicReady = false;
+        bgMusic = null;
+      }, { once: true });
+    }
+
+    function tryStartBgMusic() {
+      if (!bgMusic || !bgMusicReady) return;
+      if (state.soundEnabled && state.musicVolume > 0) {
+        bgMusic.volume = state.musicVolume / 100;
+        if (bgMusic.paused) bgMusic.play().catch(() => {});
+      }
+    }
+
+    function preloadSounds() {
+      SOUND_NAMES.forEach(name => {
+        const a = new Audio(`sonidos/${name}.mp3`);
+        a.preload = 'auto';
+        a.addEventListener('canplaythrough', () => { sfxCache[name] = a; }, { once: true });
+      });
+    }
+
+    function playRaceSound(name) {
+      if (!state.soundEnabled || state.sfxVolume <= 0) return;
+      const vol = state.sfxVolume / 100;
+      if (sfxCache[name]) {
+        try {
+          const clone = sfxCache[name].cloneNode();
+          clone.volume = vol;
+          clone.play().catch(() => {});
+          return;
+        } catch (e) {}
+      }
+      try {
+        initAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const playTone = (freqStart, freqEnd, dur, type = 'triangle', gainPeak = 0.2) => {
+          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(freqStart, now);
+          if (freqEnd) o.frequency.exponentialRampToValueAtTime(freqEnd, now + dur);
+          g.gain.setValueAtTime(gainPeak * vol, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(now); o.stop(now + dur);
+        };
+        if (name === 'message') playTone(420, 620, 0.08, 'sine', 0.14);
+        else if (name === 'overtake') playTone(280, 920, 0.22, 'sawtooth', 0.16);
+        else if (name === 'donation') {
+          [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, f * 1.15, 0.18, 'triangle', 0.18), i * 55));
+        } else if (name === 'lap') {
+          [440, 554, 659].forEach((f, i) => setTimeout(() => playTone(f, f, 0.16, 'triangle', 0.2), i * 90));
+        } else if (name === 'win') {
+          [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => setTimeout(() => playTone(f, f, 0.28, 'triangle', 0.22), i * 110));
+        }
+      } catch (e) {}
+    }
+
+    function setMusicVolume(v) {
+      state.musicVolume = Math.max(0, Math.min(100, parseInt(v, 10) || 0));
+      document.getElementById('music-vol-label').textContent = state.musicVolume + '%';
+      if (bgMusic && bgMusicReady) {
+        bgMusic.volume = state.soundEnabled ? (state.musicVolume / 100) : 0;
+        if (state.soundEnabled && state.musicVolume > 0 && bgMusic.paused) {
+          bgMusic.play().catch(() => {});
+        }
+      }
+    }
+
+    function setSfxVolume(v) {
+      state.sfxVolume = Math.max(0, Math.min(100, parseInt(v, 10) || 0));
+      document.getElementById('sfx-vol-label').textContent = state.sfxVolume + '%';
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      document.getElementById('btn-sound').textContent = state.soundEnabled ? '🔊 Audio ON' : '🔇 Audio OFF';
+      if (bgMusic && bgMusicReady) {
+        if (state.soundEnabled && state.musicVolume > 0) {
+          bgMusic.volume = state.musicVolume / 100;
+          bgMusic.play().catch(() => {});
+        } else {
+          bgMusic.pause();
+        }
+      }
+    }
+
+    window.addEventListener('pointerdown', () => {
+      initAudio();
+      tryStartBgMusic();
+    }, { once: true });
+
+    /* ======================= FEED EN EL FOOTER ======================= */
+    function escapeHtml(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function appendFooterMessage(side, user, text, steps, isDonation, amount) {
+      const containerId = state.thirdPlayerEnabled
+        ? 'footer-feed-all'
+        : (side === 'blue' ? 'footer-feed-blue' : 'footer-feed-red');
+      const container = document.getElementById(containerId);
+      if (!container) return;
+
+      const placeholder = container.querySelector('.italic');
+      if (placeholder) placeholder.remove();
+
+      const item = document.createElement('div');
+      if (isDonation) {
+        item.className = 'rounded-lg px-1.5 py-1 border border-amber-400/70 bg-gradient-to-r from-purple-950/90 to-amber-950/80 shadow';
+      } else if (side === 'blue') {
+        item.className = 'rounded-lg px-1.5 py-0.5 bg-sky-900/45 border border-sky-500/25';
+      } else if (side === 'red') {
+        item.className = 'rounded-lg px-1.5 py-0.5 bg-rose-900/45 border border-rose-500/25';
+      } else {
+        item.className = 'rounded-lg px-1.5 py-0.5 bg-emerald-900/45 border border-emerald-500/25';
+      }
+
+      const nameColor = isDonation
+        ? 'text-amber-300'
+        : (side === 'blue' ? 'text-cyan-300' : (side === 'red' ? 'text-rose-300' : 'text-emerald-300'));
+      const sideBadge = state.thirdPlayerEnabled
+        ? `<span class="text-[8.5px] font-black uppercase opacity-85 ${nameColor}">[${escapeHtml(state[side].name)}]</span> `
+        : '';
+
+      const headerLeft = isDonation
+        ? `${sideBadge}<span class="font-black text-amber-300">👑 ${escapeHtml(user)} ($${amount || 1})</span>`
+        : `${sideBadge}<span class="font-black ${nameColor}">${escapeHtml(user)}</span>`;
+
+      item.innerHTML = `
+        <div class="flex items-center justify-between gap-1">
+          <div class="truncate">${headerLeft}</div>
+          <span class="font-arcade text-[9px] font-black ${isDonation ? 'text-amber-200' : 'text-slate-200'} shrink-0">+${steps}</span>
+        </div>
+        <p class="${isDonation ? 'text-amber-50 font-semibold' : 'text-slate-200'} break-words">${escapeHtml(text)}</p>
+      `;
+
+      container.prepend(item);
+      while (container.children.length > 25) {
+        container.removeChild(container.lastChild);
+      }
+    }
+
+    function clearFooterFeeds() {
+      ['footer-feed-blue', 'footer-feed-red', 'footer-feed-all'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = '<p class="text-slate-500 italic text-[9.5px]">Esperando mensajes...</p>';
+      });
+    }
+
+    /* ======================= LÓGICA DE CARRERA ======================= */
+    function triggerAdvance(side, steps, isDonation, username, msg, donAmount = 0) {
+      if (state.isFinished || !state[side]) return;
+      const car = state[side];
+      const user = username || randomUser();
+      const text = msg || (isDonation ? `¡TURBO x${steps} para ${car.name}!` : `¡Vamos ${car.name}!`);
+      const prevLap = car.lap;
+      const prevLeader = state.leader;
+
+      // Lógica especial de Muerte Súbita (primeros 5 comentarios)
+      if (state.suddenDeathActive) {
+        if (!state.suddenDeathContenders.includes(side)) return;
+        car.steps += steps;
+        state.suddenDeathScores[side] += 1;
+        state.suddenDeathRemaining -= 1;
+        state.lastHitter = user;
+
+        playRaceSound(isDonation ? 'donation' : 'message');
+        appendFooterMessage(side, user, `⚡ [MS] ${text}`, steps, isDonation, donAmount);
+        spawnBoostParticles(side, '#fbbf24', isDonation ? 18 : 8);
+
+        if (state.suddenDeathRemaining <= 0) {
+          const sorted = state.suddenDeathContenders.slice().sort((a, b) => state.suddenDeathScores[b] - state.suddenDeathScores[a]);
+          const topScore = state.suddenDeathScores[sorted[0]];
+          const stillTied = sorted.filter(s => state.suddenDeathScores[s] === topScore);
+          if (stillTied.length === 1) {
+            state.suddenDeathActive = false;
+            finishRace(stillTied[0], user, '⚡ ¡GANADOR EN MUERTE SÚBITA!');
+          } else {
+            // Si siguen empatados tras los 5 comentarios, el siguiente comentario rompe el empate
+            state.suddenDeathRemaining = 1;
+            state.suddenDeathContenders = stillTied;
+            showCallout('⚡ ¡SIGUE EMPATE! +1 COMENTARIO DECISIVO', 'bg-rose-700/95 border-amber-300 text-white');
+          }
+        }
+        applyCountdownUI();
+        updateHUD();
+        return;
+      }
+
+      car.steps += steps;
+      const totalStepsToWin = state.totalLaps * state.stepsPerLap;
+      if (car.steps > totalStepsToWin) car.steps = totalStepsToWin;
+      car.lap = Math.min(state.totalLaps, Math.floor(car.steps / state.stepsPerLap) + 1);
+      state.lastHitter = user;
+
+      if (isDonation) {
+        recordDonation(user, donAmount || 1);
+        car.pose = 'turbo';
+        car.poseTimer = 2.0;
+        state.screenShake = 8;
+        playRaceSound('donation');
+        showCallout(`🚀 TURBO +${steps} DE ${user} PARA ${car.name}!`, 'bg-purple-700/90 border-amber-300 text-amber-100');
+        appendFooterMessage(side, user, text, steps, true, donAmount);
+        spawnBoostParticles(side, '#fbbf24', 18);
+      } else {
+        playRaceSound('message');
+        appendFooterMessage(side, user, text, steps, false, 0);
+        const pColor = side === 'blue' ? '#38bdf8' : (side === 'red' ? '#fb7185' : '#34d399');
+        spawnBoostParticles(side, pColor, 6);
+      }
+
+      if (car.lap > prevLap && car.steps < totalStepsToWin) {
+        playRaceSound('lap');
+        showCallout(`🏁 ¡${car.name} COMPLETÓ LA VUELTA ${prevLap}!`, 'bg-emerald-700/90 border-emerald-300 text-white');
+      }
+
+      const sides = activeSides().slice().sort((a, b) => state[b].steps - state[a].steps);
+      const topSide = sides[0];
+      const secondSide = sides[1];
+      const diff = state[topSide].steps - state[secondSide].steps;
+
+      if (diff <= state.tieThreshold) {
+        state.leader = null;
+      } else {
+        const newLeader = topSide;
+        if (prevLeader && newLeader !== prevLeader) {
+          playRaceSound('overtake');
+          state[newLeader].pose = 'overtake';
+          state[newLeader].poseTimer = 1.6;
+          showCallout(`🔥 ¡${state[newLeader].name} ADELANTÓ A ${state[prevLeader].name}!`, 'bg-amber-600/90 border-amber-200 text-slate-950');
+        }
+        state.leader = newLeader;
+      }
+
+      if (car.steps >= totalStepsToWin) finishRace(side, user, '🏁 ¡BANDERA A CUADROS!');
+      updateHUD();
+    }
+
+    function finishRace(winnerSide, finisherUser, subtitleText = '🏁 ¡BANDERA A CUADROS!') {
+      state.isFinished = true;
+      state.winner = winnerSide;
+      stopCountdownInterval();
+      state.countdownRunning = false;
+      state.suddenDeathActive = false;
+
+      activeSides().forEach(s => {
+        state[s].pose = (s === winnerSide) ? 'win' : 'lose';
+      });
+      playRaceSound('win');
+      state.screenShake = 10;
+
+      const overlay = document.getElementById('ko-overlay');
+      document.getElementById('ko-subtitle').textContent = subtitleText;
+      const title = document.getElementById('ko-winner-title');
+      title.textContent = `¡GANA ${state[winnerSide].name}!`;
+      const colorCls = winnerSide === 'blue' ? 'text-cyan-400' : (winnerSide === 'red' ? 'text-rose-400' : 'text-emerald-400');
+      title.className = `font-arcade text-xl sm:text-2xl font-black mt-0.5 ${colorCls}`;
+      document.getElementById('ko-finisher-user').textContent = `💬 Último impulso por ${finisherUser}`;
+
+      const mvp = getMVP();
+      const mvpEl = document.getElementById('ko-mvp');
+      if (mvp) {
+        mvpEl.textContent = `👑 MVP DONADOR: ${mvp.u} ($${mvp.total})`;
+        mvpEl.classList.remove('hidden');
+      } else {
+        mvpEl.classList.add('hidden');
+      }
+      overlay.classList.remove('hidden');
+      applyCountdownUI();
+    }
+
+    function resetRace() {
+      stopCountdownInterval();
+      state.countdownRunning = false;
+      state.countdownRemaining = state.countdownDuration;
+      state.suddenDeathActive = false;
+      state.suddenDeathRemaining = 5;
+      state.suddenDeathScores = { blue: 0, red: 0, green: 0 };
+      state.suddenDeathContenders = [];
+
+      ['blue', 'red', 'green'].forEach(s => {
+        state[s].steps = 0; state[s].displaySteps = 0; state[s].lap = 1;
+        state[s].pose = 'tie'; state[s].poseTimer = 0;
+      });
+      state.leader = null;
+      state.isFinished = false;
+      state.winner = null;
+      state.particles = [];
+      state.userLastCommentAt.clear();
+      document.getElementById('ko-overlay').classList.add('hidden');
+      clearFooterFeeds();
+      applyCountdownUI();
+      updateHUD();
+    }
+
+    /* Resetear Marcador: vuelve absolutamente todo a 0 (incluye donaciones, equipos y reloj) */
+    function resetScoreboard() {
+      resetRace();
+      state.donations = {};
+      state.userTeams.clear();
+      state.lastHitter = '';
+      showCallout('🧹 MARCADOR REINICIADO A 0', 'bg-slate-800/95 border-cyan-400 text-cyan-200');
+      updateHUD();
+    }
+
+    function recordDonation(u, amt) {
+      const k = u.startsWith('@') ? u : `@${u}`;
+      state.donations[k] = (state.donations[k] || 0) + (Number(amt) || 1);
+    }
+    function getMVP() {
+      const entries = Object.entries(state.donations).sort((a, b) => b[1] - a[1]);
+      return entries.length ? { u: entries[0][0], total: entries[0][1] } : null;
+    }
+
+    /* ======================= DIBUJO: PISTA, CARRO Y MUÑECO ======================= */
+    function drawTrackCanvas() {
+      const w = trackW, h = trackH;
+      bgCtx.clearRect(0, 0, w, h);
+      bgCtx.fillStyle = state.bgColor;
+      bgCtx.fillRect(0, 0, w, h);
+
+      if (trackPoints.length < 3) return;
+      const trace = (c) => {
+        c.beginPath();
+        c.moveTo(trackPoints[0].x, trackPoints[0].y);
+        for (let i = 1; i < trackPoints.length; i++) c.lineTo(trackPoints[i].x, trackPoints[i].y);
+        c.closePath();
+      };
+
+      const roadW = Math.min(w, h) * (state.thirdPlayerEnabled ? 0.145 : 0.115);
+
+      bgCtx.save();
+      bgCtx.lineJoin = 'round'; bgCtx.lineCap = 'round';
+      trace(bgCtx);
+      bgCtx.strokeStyle = '#d6c38d';
+      bgCtx.lineWidth = roadW + 26;
+      bgCtx.stroke();
+
+      trace(bgCtx);
+      bgCtx.strokeStyle = '#f8fafc';
+      bgCtx.lineWidth = roadW + 10;
+      bgCtx.stroke();
+      bgCtx.setLineDash([12, 12]);
+      bgCtx.strokeStyle = '#dc2626';
+      bgCtx.stroke();
+      bgCtx.setLineDash([]);
+
+      trace(bgCtx);
+      bgCtx.strokeStyle = '#333b48';
+      bgCtx.lineWidth = roadW;
+      bgCtx.stroke();
+
+      trace(bgCtx);
+      bgCtx.strokeStyle = 'rgba(255,255,255,0.65)';
+      bgCtx.lineWidth = 2.5;
+      bgCtx.setLineDash([10, 12]);
+      bgCtx.stroke();
+      bgCtx.setLineDash([]);
+
+      const p0 = trackPoints[0], p1 = trackPoints[1];
+      const ang = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+      bgCtx.translate(p0.x, p0.y);
+      bgCtx.rotate(ang);
+      const rows = 2, cols = 6, cell = roadW / cols;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          bgCtx.fillStyle = (r + c) % 2 === 0 ? '#ffffff' : '#0f172a';
+          bgCtx.fillRect((r - 1) * cell, -roadW / 2 + c * cell, cell, cell);
+        }
+      }
+      bgCtx.restore();
+    }
+
+    function drawDriverBehindCart(car, side, pose, timeSec) {
+      const customImg = car.sprites[pose] || car.sprites.tie;
+      if (customImg) {
+        const s = Math.min(54 / customImg.width, 64 / customImg.height);
+        const dw = customImg.width * s, dh = customImg.height * s;
+        ctx.drawImage(customImg, -dw / 2, -dh - 6, dw, dh);
+        return;
+      }
+
+      const color = side === 'blue' ? '#38bdf8' : (side === 'red' ? '#fb7185' : '#34d399');
+      const bob = Math.sin(timeSec * (pose === 'turbo' ? 22 : 8)) * (pose === 'win' ? 5 : 2);
+      ctx.save();
+      ctx.translate(0, -14 + bob);
+      ctx.strokeStyle = color;
+      ctx.fillStyle = '#0f172a';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+
+      ctx.beginPath(); ctx.arc(0, -24, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff';
+      if (pose === 'lose') {
+        ctx.font = 'bold 8px sans-serif';
+        ctx.fillText('x x', -6, -21);
+      } else {
+        ctx.beginPath(); ctx.arc(3, -25, 1.8, 0, Math.PI * 2); ctx.fill();
+      }
+
+      ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(0, 6); ctx.stroke();
+
+      if (pose === 'win') {
+        ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(-12, -26); ctx.moveTo(0, -10); ctx.lineTo(12, -26); ctx.stroke();
+      } else if (pose === 'turbo') {
+        ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(-16, -6); ctx.moveTo(0, -10); ctx.lineTo(14, -14); ctx.stroke();
+      } else if (pose === 'overtake') {
+        ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(18, -18); ctx.stroke();
+      } else if (pose === 'lose') {
+        ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(-10, 4); ctx.moveTo(0, -10); ctx.lineTo(10, 4); ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(12, -4); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawSharedCart(side, lapNumber, pose) {
+      const accent = side === 'blue' ? '#38bdf8' : (side === 'red' ? '#fb7185' : '#34d399');
+      const bodyFill = side === 'blue' ? '#0284c7' : (side === 'red' ? '#e11d48' : '#059669');
+
+      if (pose === 'turbo') {
+        ctx.save();
+        const flame = 18 + Math.random() * 14;
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath(); ctx.moveTo(-18, -4); ctx.lineTo(-18 - flame, 0); ctx.lineTo(-18, 4); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.moveTo(-18, -2); ctx.lineTo(-18 - flame * 0.65, 0); ctx.lineTo(-18, 2); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-15, -13, 9, 5); ctx.fillRect(6, -13, 9, 5);
+      ctx.fillRect(-15, 8, 9, 5);  ctx.fillRect(6, 8, 9, 5);
+
+      ctx.fillStyle = bodyFill;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(-18, -9, 36, 18, 6);
+      ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = accent;
+      ctx.fillRect(13, -7, 5, 14);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 10px Orbitron, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`V${lapNumber}`, 0, 1);
+    }
+
+    function drawCar(side, timeSec) {
+      const car = state[side];
+      const laneOffset = getLaneOffset(side);
+      const frac = car.displaySteps / state.stepsPerLap;
+      const pos = getTrackPosAndAngle(frac, laneOffset);
+
+      ctx.save();
+      ctx.translate(pos.x, pos.y);
+      ctx.scale(state.carScale, state.carScale);
+
+      let activePose = car.pose;
+      if (!state.isFinished && car.poseTimer <= 0) {
+        activePose = (state.leader === null) ? 'tie' : (state.leader === side ? 'overtake' : 'tie');
+      }
+
+      drawDriverBehindCart(car, side, activePose, timeSec);
+      ctx.rotate(pos.angle);
+      drawSharedCart(side, car.lap, activePose);
+
+      ctx.restore();
+    }
+
+    function spawnBoostParticles(side, color, count) {
+      const laneOffset = getLaneOffset(side);
+      const pos = getTrackPosAndAngle(state[side].displaySteps / state.stepsPerLap, laneOffset);
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2, s = 1 + Math.random() * 3.5;
+        state.particles.push({ x: pos.x, y: pos.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.9, size: 2 + Math.random() * 3, color });
+      }
+    }
+
+    /* ======================= HUD Y PANEL ======================= */
+    function updateHUD() {
+      const maxLap = Math.max(...activeSides().map(s => state[s].lap));
+      const left = state.isFinished ? 0 : Math.max(0, state.totalLaps - maxLap + 1);
+      document.getElementById('center-laps-left').textContent = left;
+      document.getElementById('hud-don-mult').textContent = state.donationSteps;
+      document.getElementById('panel-laps-summary').textContent = `${state.totalLaps} vueltas`;
+      document.getElementById('panel-don-summary').textContent = `${state.donationSteps} avances`;
+      document.getElementById('panel-cooldown-summary').textContent = `${state.cooldownSeconds}s`;
+    }
+
+    function showCallout(text, classes) {
+      const c = document.getElementById('callout-container');
+      const d = document.createElement('div');
+      d.className = `animate-callout px-3 py-0.5 rounded-full border text-[10.5px] font-black shadow ${classes}`;
+      d.textContent = text;
+      c.innerHTML = ''; c.appendChild(d);
+    }
+
+    function updateRaceSettings() {
+      state.totalLaps = Math.max(1, parseInt(document.getElementById('input-total-laps').value, 10) || 7);
+      state.stepsPerLap = Math.max(5, parseInt(document.getElementById('input-steps-per-lap').value, 10) || 20);
+      state.donationSteps = Math.max(1, parseInt(document.getElementById('input-donation-steps').value, 10) || 7);
+      state.cooldownSeconds = Math.max(0, parseInt(document.getElementById('input-cooldown-sec').value, 10) || 0);
+      updateHUD();
+    }
+
+    function updateMatchSettings() {
+      state.blue.name = document.getElementById('input-blue-name').value.trim().toUpperCase() || 'CRIS';
+      state.red.name = document.getElementById('input-red-name').value.trim().toUpperCase() || 'MESSI';
+      state.green.name = document.getElementById('input-green-name').value.trim().toUpperCase() || 'NEYMAR';
+      state.blue.aliases = document.getElementById('input-blue-aliases').value;
+      state.red.aliases = document.getElementById('input-red-aliases').value;
+      state.green.aliases = document.getElementById('input-green-aliases').value;
+
+      document.getElementById('footer-blue-title').textContent = `🔵 ${state.blue.name}`;
+      document.getElementById('footer-red-title').textContent = `🔴 ${state.red.name}`;
+
+      applyCtaUI();
+      drawTrackCanvas();
+    }
+
+    function matchesSide(text, side) {
+      const keys = [state[side].name.toLowerCase(), ...state[side].aliases.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)];
+      return keys.some(k => k && text.includes(k));
+    }
+
+    function processIncomingComment(user, msg) {
+      if (!msg || state.isFinished) return;
+      const userKey = user.toLowerCase();
+
+      if (state.cooldownSeconds > 0 && !state.suddenDeathActive) {
+        const now = Date.now();
+        const last = state.userLastCommentAt.get(userKey) || 0;
+        if (now - last < state.cooldownSeconds * 1000) {
+          return;
+        }
+      }
+
+      const lower = msg.toLowerCase();
+      const matched = activeSides().filter(s => matchesSide(lower, s));
+      let side = state.userTeams.get(userKey) || null;
+
+      if (matched.length === 1) {
+        side = matched[0];
+        state.userTeams.set(userKey, side);
+      }
+      if (!side || (side === 'green' && !state.thirdPlayerEnabled)) return;
+
+      if (state.cooldownSeconds > 0 && !state.suddenDeathActive) {
+        state.userLastCommentAt.set(userKey, Date.now());
+      }
+      triggerAdvance(side, 1, false, user, msg, 0);
+    }
+
+    function triggerManualDonation(side) {
+      if (side === 'green' && !state.thirdPlayerEnabled) return;
+      const amount = [2, 5, 10][Math.floor(Math.random() * 3)];
+      triggerAdvance(side, state.donationSteps, true, randomUser(), `¡TURBO x${state.donationSteps}!`, amount);
+    }
+
+    function handleManualChatSubmit(e) {
+      e.preventDefault();
+      const u = document.getElementById('sim-username').value.trim() || randomUser();
+      const m = document.getElementById('sim-message').value.trim();
+      processIncomingComment(u, m);
+      document.getElementById('sim-message').value = '';
+    }
+
+    function toggleChatSimulation() {
+      const btn = document.getElementById('btn-sim-chat');
+      if (state.simulatingChat) {
+        state.simulatingChat = false;
+        clearInterval(state.simInterval);
+        btn.textContent = '▶ Simular';
+        return;
+      }
+      state.simulatingChat = true;
+      btn.textContent = '⏹ Detener';
+      state.simInterval = setInterval(() => {
+        if (state.isFinished) return;
+        const sides = activeSides();
+        const side = sides[Math.floor(Math.random() * sides.length)];
+        if (Math.random() < 0.14) triggerManualDonation(side);
+        else triggerAdvance(side, 1, false, randomUser(), `¡Vamos ${state[side].name}!`, 0);
+      }, 950);
+    }
+
+    function connectSSN() {
+      const id = document.getElementById('ssn-session-id').value.trim();
+      const st = document.getElementById('ssn-status');
+      if (!id) return alert('Ingresa tu Session ID de Social Stream Ninja');
+      st.textContent = '🟡 Conectando...';
+      const ws = new WebSocket(`wss://io.socialstream.ninja/join/${id}/4`);
+      ws.onopen = () => { st.textContent = '🟢 Conectado'; st.className = 'text-[10px] font-bold text-emerald-400'; };
+      ws.onmessage = (ev) => {
+        try {
+          const data = JSON.parse(ev.data);
+          if (!data || state.isFinished) return;
+          const u = data.chatname ? `@${data.chatname}` : '@espectador';
+          const msg = (data.chatmessage || '').replace(/<[^>]*>?/gm, '').trim();
+          if (data.hasDonation || data.donation) {
+            const lower = msg.toLowerCase();
+            const sides = activeSides();
+            let side = sides.find(s => matchesSide(lower, s));
+            if (!side) {
+              side = sides.slice().sort((a, b) => state[a].steps - state[b].steps)[0];
+            }
+            const amt = parseFloat(data.donation) || parseFloat(data.hasDonation) || 1;
+            triggerAdvance(side, state.donationSteps, true, u, msg, amt);
+          } else if (msg) {
+            processIncomingComment(u, msg);
+          }
+        } catch (e) {}
+      };
+      ws.onclose = () => { st.textContent = '🔴 Desconectado'; st.className = 'text-[10px] font-bold text-rose-400'; };
+    }
+
+    async function loadManifests() {
+      try {
+        const res = await fetch('assets/avatares/manifest.json');
+        if (res.ok) {
+          state.avatarsManifest = await res.json();
+          const selB = document.getElementById('select-avatar-blue');
+          const selR = document.getElementById('select-avatar-red');
+          const selG = document.getElementById('select-avatar-green');
+          (state.avatarsManifest.blue || []).forEach(n => selB.innerHTML += `<option value="${n}">${n}</option>`);
+          (state.avatarsManifest.red || []).forEach(n => selR.innerHTML += `<option value="${n}">${n}</option>`);
+          (state.avatarsManifest.green || state.avatarsManifest.blue || []).forEach(n => selG.innerHTML += `<option value="${n}">${n}</option>`);
+          if (state.blue.avatarName) { selB.value = state.blue.avatarName; onAvatarSelect('blue', state.blue.avatarName); }
+          if (state.red.avatarName) { selR.value = state.red.avatarName; onAvatarSelect('red', state.red.avatarName); }
+          if (state.green.avatarName) { selG.value = state.green.avatarName; onAvatarSelect('green', state.green.avatarName); }
+        }
+      } catch (e) {}
+    }
+
+    function onAvatarSelect(side, name) {
+      state[side].avatarName = name;
+      POSES.forEach(p => {
+        if (!name) { state[side].sprites[p] = null; return; }
+        const img = new Image();
+        img.onload = () => { state[side].sprites[p] = img; };
+        img.onerror = () => { state[side].sprites[p] = null; };
+        img.src = `assets/avatares/a-${name}-${p}.png`;
+      });
+    }
+
+    function toggleLayoutMode() {
+      state.layoutMode = state.layoutMode === 'vertical' ? 'horizontal' : 'vertical';
+      document.body.classList.toggle('mode-vertical', state.layoutMode === 'vertical');
+      document.body.classList.toggle('mode-horizontal', state.layoutMode !== 'vertical');
+      document.getElementById('btn-layout-mode').textContent = state.layoutMode === 'vertical' ? '📱 Vertical' : '🖥️ Horizontal';
+      setTimeout(resizeCanvas, 50);
+    }
+
+    function toggleControlPanel() {
+      state.panelOpen = !state.panelOpen;
+      document.getElementById('control-panel').classList.toggle('panel-hidden-vertical', !state.panelOpen);
+      document.getElementById('control-panel').classList.toggle('hidden', !state.panelOpen);
+      document.getElementById('floating-reopen-btn').classList.toggle('hidden', state.panelOpen);
+      setTimeout(resizeCanvas, 50);
+    }
+
+    function resizeCanvas() {
+      const rect = canvasContainer.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      bgCanvas.width = rect.width * dpr; bgCanvas.height = rect.height * dpr;
+      bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      buildTrack(rect.width, rect.height);
+      drawTrackCanvas();
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'q') triggerAdvance('blue', 1, false);
+      if (k === 'o') triggerAdvance('red', 1, false);
+      if (k === 'e') triggerManualDonation('blue');
+      if (k === 'u') triggerManualDonation('red');
+      if (k === 'a' && state.thirdPlayerEnabled) triggerAdvance('green', 1, false);
+      if (k === 'd' && state.thirdPlayerEnabled) triggerManualDonation('green');
+      if (k === 'r') resetRace();
+    });
+
+    /* ======================= BUCLE PRINCIPAL ======================= */
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const timeSec = now / 1000;
+
+      ['blue', 'red', 'green'].forEach(s => {
+        state[s].displaySteps += (state[s].steps - state[s].displaySteps) * Math.min(1, dt * 8);
+        if (state[s].poseTimer > 0) state[s].poseTimer -= dt;
+      });
+
+      if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - 0.6);
+
+      ctx.clearRect(0, 0, trackW, trackH);
+      ctx.save();
+      if (state.screenShake > 0) {
+        ctx.translate((Math.random() - 0.5) * state.screenShake, (Math.random() - 0.5) * state.screenShake);
+      }
+
+      if (state.thirdPlayerEnabled) drawCar('green', timeSec);
+      drawCar('red', timeSec);
+      drawCar('blue', timeSec);
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx; p.y += p.vy; p.life -= 0.04;
+        if (p.life <= 0) { state.particles.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+
+      requestAnimationFrame(loop);
+    }
+
+    (function initResizer() {
+      const resizer = document.getElementById('vertical-resizer');
+      const wrapper = document.getElementById('arena-wrapper');
+      let drag = false, sx = 0, sw = 0;
+      resizer.addEventListener('mousedown', (e) => { drag = true; sx = e.clientX; sw = wrapper.getBoundingClientRect().width; });
+      window.addEventListener('mousemove', (e) => {
+        if (!drag) return;
+        const w = Math.max(260, Math.min(window.innerWidth - 320, sw + (e.clientX - sx)));
+        wrapper.style.setProperty('--vertical-arena-w', `${w}px`);
+        resizeCanvas();
+      });
+      window.addEventListener('mouseup', () => { drag = false; });
+    })();
+
+    window.addEventListener('DOMContentLoaded', () => {
+      preloadSounds();
+      initBgMusic();
+      loadConfig();
+      loadManifests();
+      updateHUD();
+      resizeCanvas();
+      requestAnimationFrame(loop);
+    });
+  </script>
+</body>
+</html>
