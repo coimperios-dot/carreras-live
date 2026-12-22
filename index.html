@@ -510,7 +510,8 @@
           </div>
 
           <p class="text-[9.5px] text-slate-400 leading-snug">
-            Poses: <code>tie</code>, <code>overtake</code>, <code>turbo</code>, <code>win</code>, <code>lose</code> en <code>assets/avatares/a-{nombre}-{pose}.png</code>.
+            Poses: <code>tie</code>, <code>overtake</code>, <code>turbo</code>, <code>win</code>, <code>lose</code> en <code>assets/avatares/a-{nombre}-{pose}.png</code>.<br/>
+            Sonidos por avatar (opcionales, se suman al sonido general): <code>sonidos/avatares/{nombre}-{tipo}.mp3</code> donde <code>tipo</code> es <code>overtake</code>, <code>lap</code>, <code>win</code> o <code>donation</code>.
           </p>
         </div>
       </div>
@@ -522,6 +523,7 @@
     /* ======================= CONFIGURACIÓN DE POSES Y SONIDOS ======================= */
     const STORAGE_KEY = 'chat_race_arena_config_v4';
     const POSES = ['tie', 'overtake', 'turbo', 'win', 'lose'];
+    const AVATAR_SOUND_TYPES = ['overtake', 'lap', 'win', 'donation'];
     const FAKE_USERS = ['@sebas_fut10','@valeria.ok','@elcrack_99','@cami_yt','@diegox_tv','@sofi.tiktok','@mateo_gol','@andres.col7','@laura_live','@nico.gamer'];
     const randomUser = () => FAKE_USERS[Math.floor(Math.random() * FAKE_USERS.length)];
 
@@ -556,17 +558,20 @@
       blue: {
         name: 'CRIS', aliases: '', steps: 0, displaySteps: 0, lap: 1,
         pose: 'tie', poseTimer: 0, avatarName: '',
-        sprites: { tie: null, overtake: null, turbo: null, win: null, lose: null }
+        sprites: { tie: null, overtake: null, turbo: null, win: null, lose: null },
+        sounds: { overtake: null, lap: null, win: null, donation: null }
       },
       red: {
         name: 'MESSI', aliases: '', steps: 0, displaySteps: 0, lap: 1,
         pose: 'tie', poseTimer: 0, avatarName: '',
-        sprites: { tie: null, overtake: null, turbo: null, win: null, lose: null }
+        sprites: { tie: null, overtake: null, turbo: null, win: null, lose: null },
+        sounds: { overtake: null, lap: null, win: null, donation: null }
       },
       green: {
         name: 'NEYMAR', aliases: '', steps: 0, displaySteps: 0, lap: 1,
         pose: 'tie', poseTimer: 0, avatarName: '',
-        sprites: { tie: null, overtake: null, turbo: null, win: null, lose: null }
+        sprites: { tie: null, overtake: null, turbo: null, win: null, lose: null },
+        sounds: { overtake: null, lap: null, win: null, donation: null }
       },
       leader: null,
       isFinished: false,
@@ -1092,7 +1097,7 @@
       return { x: x + nx * laneOffsetPx, y: y + ny * laneOffsetPx, angle };
     }
 
-    /* ======================= AUDIO (PISTA EN BUCLE + VOCES/SFX APARTE) ======================= */
+    /* ======================= AUDIO (PISTA EN BUCLE + VOCES/SFX + SONIDOS POR AVATAR) ======================= */
     let audioCtx = null;
     const sfxCache = {};
     const SOUND_NAMES = ['overtake', 'win', 'lap', 'donation', 'message'];
@@ -1140,9 +1145,47 @@
       });
     }
 
-    function playRaceSound(name) {
+    function preloadAvatarSounds(side, avatarName) {
+      if (!state[side]) return;
+      AVATAR_SOUND_TYPES.forEach(type => {
+        state[side].sounds[type] = null;
+        if (!avatarName) return;
+        const a = new Audio(`sonidos/avatares/${avatarName}-${type}.mp3`);
+        a.preload = 'auto';
+        a.addEventListener('canplaythrough', () => {
+          if (state[side].avatarName === avatarName) {
+            state[side].sounds[type] = a;
+          }
+        }, { once: true });
+        a.addEventListener('error', () => {
+          if (state[side].avatarName === avatarName) {
+            state[side].sounds[type] = null;
+          }
+        }, { once: true });
+      });
+    }
+
+    function playAvatarSound(side, type) {
+      if (!state.soundEnabled || state.sfxVolume <= 0) return;
+      if (!side || !state[side] || !state[side].sounds) return;
+      const customAudio = state[side].sounds[type];
+      if (!customAudio) return;
+      try {
+        const clone = customAudio.cloneNode();
+        clone.volume = state.sfxVolume / 100;
+        clone.play().catch(() => {});
+      } catch (e) {}
+    }
+
+    function playRaceSound(name, side = null) {
       if (!state.soundEnabled || state.sfxVolume <= 0) return;
       const vol = state.sfxVolume / 100;
+
+      // Reproducir sonido adicional del avatar si existe para este evento
+      if (side && AVATAR_SOUND_TYPES.includes(name)) {
+        playAvatarSound(side, name);
+      }
+
       if (sfxCache[name]) {
         try {
           const clone = sfxCache[name].cloneNode();
@@ -1286,7 +1329,7 @@
         state.suddenDeathRemaining -= 1;
         state.lastHitter = user;
 
-        playRaceSound(isDonation ? 'donation' : 'message');
+        playRaceSound(isDonation ? 'donation' : 'message', side);
         appendFooterMessage(side, user, `⚡ [MS] ${text}`, steps, isDonation, donAmount);
         spawnBoostParticles(side, '#fbbf24', isDonation ? 18 : 8);
 
@@ -1320,19 +1363,19 @@
         car.pose = 'turbo';
         car.poseTimer = 2.0;
         state.screenShake = 8;
-        playRaceSound('donation');
+        playRaceSound('donation', side);
         showCallout(`🚀 TURBO +${steps} DE ${user} PARA ${car.name}!`, 'bg-purple-700/90 border-amber-300 text-amber-100');
         appendFooterMessage(side, user, text, steps, true, donAmount);
         spawnBoostParticles(side, '#fbbf24', 18);
       } else {
-        playRaceSound('message');
+        playRaceSound('message', side);
         appendFooterMessage(side, user, text, steps, false, 0);
         const pColor = side === 'blue' ? '#38bdf8' : (side === 'red' ? '#fb7185' : '#34d399');
         spawnBoostParticles(side, pColor, 6);
       }
 
       if (car.lap > prevLap && car.steps < totalStepsToWin) {
-        playRaceSound('lap');
+        playRaceSound('lap', side);
         showCallout(`🏁 ¡${car.name} COMPLETÓ LA VUELTA ${prevLap}!`, 'bg-emerald-700/90 border-emerald-300 text-white');
       }
 
@@ -1346,7 +1389,7 @@
       } else {
         const newLeader = topSide;
         if (prevLeader && newLeader !== prevLeader) {
-          playRaceSound('overtake');
+          playRaceSound('overtake', newLeader);
           state[newLeader].pose = 'overtake';
           state[newLeader].poseTimer = 1.6;
           showCallout(`🔥 ¡${state[newLeader].name} ADELANTÓ A ${state[prevLeader].name}!`, 'bg-amber-600/90 border-amber-200 text-slate-950');
@@ -1368,7 +1411,7 @@
       activeSides().forEach(s => {
         state[s].pose = (s === winnerSide) ? 'win' : 'lose';
       });
-      playRaceSound('win');
+      playRaceSound('win', winnerSide);
       state.screenShake = 10;
 
       const overlay = document.getElementById('ko-overlay');
@@ -1767,6 +1810,7 @@
         img.onerror = () => { state[side].sprites[p] = null; };
         img.src = `assets/avatares/a-${name}-${p}.png`;
       });
+      preloadAvatarSounds(side, name);
     }
 
     function toggleLayoutMode() {
