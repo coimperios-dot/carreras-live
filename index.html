@@ -157,10 +157,10 @@
               </p>
             </div>
 
-            <!-- VUELTAS PARA FINALIZAR + CUENTA REGRESIVA -->
+            <!-- BANDERA DE META + 1/7 + CUENTA REGRESIVA -->
             <div class="w-full flex flex-col items-center justify-center gap-1 px-2 mt-0.5">
-              <span class="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-200 text-outline-dark leading-none">
-                🏁 VUELTAS PARA FINALIZAR: <strong id="center-laps-left" class="font-arcade text-white text-sm sm:text-base">7</strong>
+              <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-slate-950/80 border border-amber-400/50 text-sm sm:text-base font-black text-amber-200 text-outline-dark leading-none shadow-lg">
+                🏁 <strong id="center-laps-counter" class="font-arcade text-white text-sm sm:text-base tracking-wider">1/7</strong>
               </span>
 
               <!-- Cuenta Regresiva (por defecto OFF / oculto) -->
@@ -406,7 +406,7 @@
           </div>
         </div>
 
-        <!-- 5. Apariencia: Tamaño de Carros/Muñecos, Fondo y Footer -->
+        <!-- 5. Apariencia: Tamaño de Carros/Muñecos, Distancia, Fondo y Footer -->
         <div class="bg-slate-950/70 border border-cyan-500/30 rounded-2xl p-3 space-y-2.5">
           <p class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">5. Apariencia Visual</p>
 
@@ -416,6 +416,14 @@
               <span id="car-scale-label" class="text-white font-mono">100%</span>
             </div>
             <input id="car-scale-slider" type="range" min="50" max="220" value="100" oninput="setCarScale(this.value)" class="w-full h-1.5 bg-slate-800 rounded-lg" />
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between text-[10px] font-bold mb-1">
+              <span class="text-emerald-300">Distancia del carro (muñeco)</span>
+              <span id="avatar-offset-label" class="text-white font-mono">6 px</span>
+            </div>
+            <input id="avatar-offset-slider" type="range" min="-40" max="60" value="6" oninput="setAvatarOffset(this.value)" class="w-full h-1.5 bg-slate-800 rounded-lg" />
           </div>
 
           <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
@@ -512,7 +520,7 @@
 
   <script>
     /* ======================= CONFIGURACIÓN DE POSES Y SONIDOS ======================= */
-    const STORAGE_KEY = 'chat_race_arena_config_v3';
+    const STORAGE_KEY = 'chat_race_arena_config_v4';
     const POSES = ['tie', 'overtake', 'turbo', 'win', 'lose'];
     const FAKE_USERS = ['@sebas_fut10','@valeria.ok','@elcrack_99','@cami_yt','@diegox_tv','@sofi.tiktok','@mateo_gol','@andres.col7','@laura_live','@nico.gamer'];
     const randomUser = () => FAKE_USERS[Math.floor(Math.random() * FAKE_USERS.length)];
@@ -525,6 +533,7 @@
       thirdPlayerEnabled: false,
       tieThreshold: 1.5,
       carScale: 1.0,
+      avatarOffset: 6,
       bgColor: '#0f172a',
       showDonationFooter: false,
       // Título parpadeante (por defecto OFF)
@@ -606,6 +615,7 @@
         cooldownSeconds: state.cooldownSeconds,
         thirdPlayerEnabled: state.thirdPlayerEnabled,
         carScale: state.carScale,
+        avatarOffset: state.avatarOffset,
         bgColor: state.bgColor,
         showDonationFooter: state.showDonationFooter,
         ctaEnabled: state.ctaEnabled,
@@ -676,6 +686,11 @@
           const pct = Math.round(state.carScale * 100);
           document.getElementById('car-scale-slider').value = pct;
           document.getElementById('car-scale-label').textContent = pct + '%';
+        }
+        if (cfg.avatarOffset != null) {
+          state.avatarOffset = Number(cfg.avatarOffset);
+          document.getElementById('avatar-offset-slider').value = state.avatarOffset;
+          document.getElementById('avatar-offset-label').textContent = state.avatarOffset + ' px';
         }
         if (cfg.bgColor) {
           state.bgColor = cfg.bgColor;
@@ -789,6 +804,12 @@
       const pct = Math.max(50, Math.min(220, parseInt(val, 10) || 100));
       state.carScale = pct / 100;
       document.getElementById('car-scale-label').textContent = pct + '%';
+    }
+
+    function setAvatarOffset(val) {
+      const offset = Math.max(-40, Math.min(60, parseInt(val, 10) || 0));
+      state.avatarOffset = offset;
+      document.getElementById('avatar-offset-label').textContent = offset + ' px';
     }
 
     function setBgColor(hex) {
@@ -1477,14 +1498,14 @@
       if (customImg) {
         const s = Math.min(54 / customImg.width, 64 / customImg.height);
         const dw = customImg.width * s, dh = customImg.height * s;
-        ctx.drawImage(customImg, -dw / 2, -dh - 6, dw, dh);
+        ctx.drawImage(customImg, -dw / 2, -dh - state.avatarOffset, dw, dh);
         return;
       }
 
       const color = side === 'blue' ? '#38bdf8' : (side === 'red' ? '#fb7185' : '#34d399');
       const bob = Math.sin(timeSec * (pose === 'turbo' ? 22 : 8)) * (pose === 'win' ? 5 : 2);
       ctx.save();
-      ctx.translate(0, -14 + bob);
+      ctx.translate(0, -14 - (state.avatarOffset - 6) + bob);
       ctx.strokeStyle = color;
       ctx.fillStyle = '#0f172a';
       ctx.lineWidth = 4;
@@ -1584,8 +1605,8 @@
     /* ======================= HUD Y PANEL ======================= */
     function updateHUD() {
       const maxLap = Math.max(...activeSides().map(s => state[s].lap));
-      const left = state.isFinished ? 0 : Math.max(0, state.totalLaps - maxLap + 1);
-      document.getElementById('center-laps-left').textContent = left;
+      const currentLap = Math.min(state.totalLaps, maxLap);
+      document.getElementById('center-laps-counter').textContent = `${currentLap}/${state.totalLaps}`;
       document.getElementById('hud-don-mult').textContent = state.donationSteps;
       document.getElementById('panel-laps-summary').textContent = `${state.totalLaps} vueltas`;
       document.getElementById('panel-don-summary').textContent = `${state.donationSteps} avances`;
